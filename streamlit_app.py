@@ -50,6 +50,7 @@ from sticker import (  # noqa: E402
     png_bytes,
     render_back_gas_sticker,
     render_deco_gas_stickers,
+    render_neck_sticker,
     render_sticker,
 )
 
@@ -1699,7 +1700,12 @@ with st.expander("🏷️ Cylinder stickers (80×50 mm thermal labels)", expande
         help="Printed small on each cylinder sticker with the dive date. "
         "For a team, put the team name here.",
     )
-    _qp_set({"diver": diver_name})
+    sticker_negative = st.checkbox(
+        "Black background", value=_qpb("neg", False),
+        help="Print white text on black. Easier to spot on some cylinders, "
+        "but uses more of the thermal label.",
+    )
+    _qp_set({"diver": diver_name, "neg": int(sticker_negative)})
     _date_str = plan_date.strftime("%d/%m/%y")
     _file_base = "".join(c if c.isalnum() else "-" for c in diver_name.strip()).strip("-")
     _file_base = f"{_file_base or 'cylinder'}_{plan_date.isoformat()}"
@@ -1729,7 +1735,7 @@ with st.expander("🏷️ Cylinder stickers (80×50 mm thermal labels)", expande
             render_back_gas_sticker(
                 back_gas[0], back_gas[1], back_gas[2],
                 calc_switch_depth(back_gas[0] / 100.0, float(ppo2_bottom)), float(ppo2_bottom),
-                diver_name, _date_str,
+                diver_name, _date_str, negative=sticker_negative,
             ),
             f"back_{_stem(*back_gas)}",
         ))
@@ -1739,7 +1745,7 @@ with st.expander("🏷️ Cylinder stickers (80×50 mm thermal labels)", expande
             render_back_gas_sticker(
                 travel_o2, travel_he, 0,
                 calc_switch_depth(travel_o2 / 100.0, float(ppo2_bottom)), float(ppo2_bottom),
-                diver_name, _date_str,
+                diver_name, _date_str, negative=sticker_negative,
             ),
             f"travel_{_stem(travel_o2, travel_he)}",
         ))
@@ -1749,17 +1755,32 @@ with st.expander("🏷️ Cylinder stickers (80×50 mm thermal labels)", expande
             st.markdown(f"**{_heading}**")
             _sticker_buttons([_img], _st)
 
-    for _label, _go2, _ghe, _sw, _on in (
-        ("Lean gas", lean_o2, lean_he, lean_switch, lean_enabled),
-        ("Rich gas", rich_o2, rich_he, rich_switch, rich_enabled),
-    ):
-        if not _on:
-            continue
+    _deco_gases = [
+        (_label, _go2, _ghe, _sw)
+        for _label, _go2, _ghe, _sw, _on in (
+            ("Lean gas", lean_o2, lean_he, lean_switch, lean_enabled),
+            ("Rich gas", rich_o2, rich_he, rich_switch, rich_enabled),
+        )
+        if _on
+    ]
+    for _label, _go2, _ghe, _sw in _deco_gases:
         st.markdown(f"**{_label}** — stick side by side on the cylinder")
         _sticker_buttons(
-            render_deco_gas_stickers(_go2, _ghe, _sw, 1.6, diver_name, _date_str),
+            render_deco_gas_stickers(_go2, _ghe, _sw, 1.6, diver_name, _date_str,
+                                     negative=sticker_negative),
             f"{_label.split()[0].lower()}_{_stem(_go2, _ghe)}",
         )
+
+    if _deco_gases:
+        st.markdown("**Neck stickers** — for the diver to read, near the cylinder valve")
+        for _col, (_label, _go2, _ghe, _sw) in zip(st.columns(3), _deco_gases):
+            with _col:
+                st.markdown(f"*{_label}*")
+                _sticker_buttons(
+                    [render_neck_sticker(_go2, _ghe, _sw, 1.6, diver_name, _date_str,
+                                         negative=sticker_negative)],
+                    f"{_label.split()[0].lower()}_neck_{_stem(_go2, _ghe)}",
+                )
     st.caption(
         f"{STICKER_W}×{STICKER_H} px at {STICKER_DPI} dpi each. Deco gas MOD at ppO₂ 1.6 "
         "(the switch depth); back/travel gas MOD at the bottom ppO₂ limit. "

@@ -115,10 +115,30 @@ def test_deco_gas_stickers_are_three_label_sized_images():
     for im in imgs:
         assert im.size == (sticker.STICKER_W, sticker.STICKER_H)
         assert im.mode == "1"
-        assert min(im.getdata()) == 0
+        assert im.getextrema()[0] == 0
 
 
 def test_back_gas_sticker_renders_without_name():
     im = sticker.render_back_gas_sticker(10, 50, 0, 129, 1.4, "", "13/11/26")
     assert im.size == (sticker.STICKER_W, sticker.STICKER_H)
-    assert min(im.getdata()) == 0
+    assert im.getextrema()[0] == 0
+
+
+def test_negative_stickers_are_exact_inverses():
+    pos = sticker.render_deco_gas_stickers(50, 0, 21, 1.6, "Diver", "13/11/26")
+    neg = sticker.render_deco_gas_stickers(50, 0, 21, 1.6, "Diver", "13/11/26", negative=True)
+    for p, n in zip(pos, neg):
+        assert n.mode == "1"
+        pl, nl = p.convert("L").tobytes(), n.convert("L").tobytes()
+        assert set(nl) == {0, 255}
+        assert all(a + b == 255 for a, b in zip(pl, nl))
+        assert n.convert("L").getpixel((0, 0)) == 0  # black background
+    back = sticker.render_back_gas_sticker(21, 0, 0, 56, 1.4, negative=True)
+    assert back.convert("L").getpixel((0, 0)) == 0
+
+
+def test_neck_sticker_matches_back_gas_layout():
+    neck = sticker.render_neck_sticker(50, 0, 21, 1.6, "Diver", "13/11/26")
+    back = sticker.render_back_gas_sticker(50, 0, 0, 21, 1.6, "Diver", "13/11/26")
+    assert neck.size == (sticker.STICKER_W, sticker.STICKER_H)
+    assert neck.tobytes() == back.tobytes()

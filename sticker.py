@@ -395,9 +395,21 @@ def _mod_block(draw, depth_m, label, box):
         _put(draw, label, one, bx, by)
 
 
+def _negate(img, negative: bool):
+    """White-on-black version of a label when `negative` is set.
+
+    Goes via "L": ImageChops.invert / point() on a mode "1" image give 254-ish
+    garbage rather than a clean 0/255 flip in Pillow 13.
+    """
+    if not negative:
+        return img
+    return img.convert("L").point(lambda v: 255 - v).convert("1", dither=Image.Dither.NONE)
+
+
 def render_deco_gas_stickers(o2: int, he: int, mod_m: int, mod_ppo2: float,
                              name: str = "", date_str: str = "",
-                             width: int = STICKER_W, height: int = STICKER_H):
+                             width: int = STICKER_W, height: int = STICKER_H,
+                             negative: bool = False):
     """Three labels for a deco cylinder: [kind, mix (+ name/date), MOD]."""
     kind, mix = gas_kind_and_mix(o2, he)
     W, H, M = width, height, GAS_MARGIN
@@ -411,13 +423,19 @@ def render_deco_gas_stickers(o2: int, he: int, mod_m: int, mod_ppo2: float,
 
     c, d = _blank(W, H)
     _mod_block(d, mod_m, f"MOD @ {mod_ppo2:g}", (M, M, W - M, H - M))
-    return [a, b, c]
+    return [_negate(im, negative) for im in (a, b, c)]
 
 
 def render_back_gas_sticker(o2: int, he: int, h2: int, mod_m: int, mod_ppo2: float,
                             name: str = "", date_str: str = "",
-                            width: int = STICKER_W, height: int = STICKER_H):
-    """One label for the back gas: name/date, 'TX 18/45', MOD and (hypoxic) MIN."""
+                            width: int = STICKER_W, height: int = STICKER_H,
+                            negative: bool = False):
+    """One label for the back gas: name/date, 'TX 18/45', MOD and (hypoxic) MIN.
+
+    Also used for travel gas, and for the neck of a stage cylinder (see
+    render_neck_sticker) — the label the diver reads, as opposed to the
+    side labels that are for the team.
+    """
     kind, mix = gas_kind_and_mix(o2, he, h2)
     W, H, M = width, height, GAS_MARGIN
     img, d = _blank(W, H)
@@ -433,4 +451,13 @@ def render_back_gas_sticker(o2: int, he: int, h2: int, mod_m: int, mod_ppo2: flo
     size = min(_fit(s, W - 2 * M, row_h * 0.8) for s in lines)
     for i, s in enumerate(lines):
         _put(d, s, size, W / 2, top + avail * 0.45 + row_h * (i + 0.5))
-    return img
+    return _negate(img, negative)
+
+
+def render_neck_sticker(o2: int, he: int, mod_m: int, mod_ppo2: float,
+                        name: str = "", date_str: str = "",
+                        width: int = STICKER_W, height: int = STICKER_H,
+                        negative: bool = False):
+    """One label for a stage/deco cylinder's neck, for the diver to read: same layout as the back gas."""
+    return render_back_gas_sticker(o2, he, 0, mod_m, mod_ppo2, name, date_str,
+                                   width, height, negative)
